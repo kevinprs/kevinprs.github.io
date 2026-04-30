@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Supermarket Kitchen Challenge</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --green: #2ecc71;
+    --dark-green: #27ae60;
+    --red: #e74c3c;
+    --yellow: #f1c40f;
+    --blue: #3498db;
+    --shelf-wood: #b5813a;
+    --shelf-bg: #fdf6e3;
+    --cart-bg: #dceefb;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    font-family: 'Nunito', sans-serif;
+    background: linear-gradient(145deg, #d4f1f9 0%, #c8edd8 100%);
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* HEADER */
+  header {
+    background: linear-gradient(90deg, #27ae60, #2ecc71);
+    padding: 7px 18px;
+    text-align: center;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.18);
+    position: relative;
+  }
+  header::before { content:'🛒'; position:absolute; left:16px; top:50%; transform:translateY(-50%); font-size:1.4rem; }
+  header h1 { font-family:'Fredoka One',cursive; font-size:1.35rem; color:#fff; text-shadow:2px 2px 0 rgba(0,0,0,0.18); }
+  header p  { color:rgba(255,255,255,0.88); font-weight:700; font-size:0.75rem; }
+
+  /* INSTRUCTION */
+  .instructions {
+    background:#fffde7; border-left:5px solid #f9a825;
+    margin:6px 14px 4px; padding:6px 12px; border-radius:10px;
+    font-size:0.82rem; font-weight:700; color:#5d4037;
+    box-shadow:0 2px 6px rgba(0,0,0,0.07);
+  }
+  .instructions span { color:#c0392b; }
+
+  /* SCORE BAR */
+  .score-bar {
+    display:flex; justify-content:center; align-items:center; gap:10px;
+    padding:3px 14px 5px;
+  }
+  .score-pill {
+    background:#fff; border-radius:50px; padding:4px 16px;
+    font-family:'Fredoka One',cursive; font-size:0.9rem;
+    box-shadow:0 2px 6px rgba(0,0,0,0.1);
+  }
+  .score-pill.blue { color:#2980b9; border:2px solid #2980b9; }
+
+  /* MAIN LAYOUT */
+  .game-area {
+    display:flex; gap:12px; padding:0 14px 8px;
+    align-items:flex-start;
+    height: calc(100vh - 110px);
+  }
+
+  /* SHELF */
+  .shelf-section { flex:1; min-width:0; overflow:hidden; }
+  .shelf-title {
+    font-family:'Fredoka One',cursive; font-size:1rem; color:#fff;
+    background:var(--shelf-wood); padding:5px 10px; border-radius:8px;
+    text-align:center; margin-bottom:7px; text-shadow:1px 1px 0 rgba(0,0,0,0.2);
+  }
+  .shelf {
+    background:var(--shelf-bg); border-radius:14px; padding:8px;
+    border:3px solid var(--shelf-wood);
+    box-shadow:0 4px 14px rgba(0,0,0,0.12);
+  }
+  .shelf-row {
+    display:flex; flex-wrap:wrap; gap:8px; justify-content:center;
+    padding:8px 0; border-bottom:4px solid var(--shelf-wood);
+    margin-bottom:7px;
+  }
+  .shelf-row:last-child { border-bottom:none; margin-bottom:0; }
+
+  /* DRAGGABLE ITEM CARD — smaller images, bigger labels */
+  .item {
+    width: 110px; height: 120px;
+    background: #fff;
+    border-radius: 14px;
+    border: 3px solid #ddd;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    cursor: grab;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease, opacity 0.2s;
+    box-shadow: 0 3px 8px rgba(0,0,0,0.12);
+    position: relative;
+    touch-action: none;
+    padding: 4px 4px 6px;
+  }
+  .item:hover:not(.in-cart) {
+    transform: translateY(-4px) scale(1.04);
+    border-color: var(--blue);
+    box-shadow: 0 8px 20px rgba(52,152,219,0.3);
+  }
+  .item.in-cart {
+    opacity: 0.35;
+    cursor: not-allowed;
+    filter: grayscale(70%);
+    transform: none !important;
+  }
+  .item.dragging-source { opacity: 0.25; }
+  .item img {
+    width: 72px; height: 72px;      /* ← smaller images */
+    object-fit: cover; border-radius: 10px;
+    pointer-events: none;
+    flex-shrink: 0;
+  }
+  .item-label {
+    font-size: 0.82rem;             /* ← bigger labels */
+    font-weight: 800; color: #333;
+    text-align: center; margin-top: 5px; line-height: 1.2; padding: 0 4px;
+    pointer-events: none;
+    width: 100%;
+  }
+
+  /* CART */
+  .cart-section { width: 240px; flex-shrink: 0; display:flex; flex-direction:column; }
+  .cart-title {
+    font-family:'Fredoka One',cursive; font-size:1rem; color:#fff;
+    background:linear-gradient(90deg,#2980b9,#3498db); padding:5px 10px;
+    border-radius:8px; text-align:center; margin-bottom:7px;
+    text-shadow:1px 1px 0 rgba(0,0,0,0.18);
+  }
+
+  .cart-wrapper {
+    position: relative;
+    background: var(--cart-bg);
+    border-radius: 16px;
+    border: 3px solid #3498db;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.12);
+    overflow: hidden;
+    flex: 1;
+    min-height: 280px;
+  }
+  .cart-wrapper.drag-over {
+    border-color: var(--green);
+    background: #e4f9ee;
+    box-shadow: 0 0 0 4px rgba(46,204,113,0.3);
+  }
+  .cart-bg-icon {
+    position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%);
+    font-size: 5rem; opacity: 0.07; pointer-events: none; line-height:1;
+  }
+  .cart-drop-label {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%);
+    text-align: center; pointer-events: none; transition: opacity 0.3s;
+  }
+  .cart-drop-label .drop-icon { font-size: 2rem; }
+  .cart-drop-label p {
+    font-weight: 800; color: #90a4ae; font-size: 0.78rem; margin-top: 5px; line-height:1.4;
+  }
+
+  /* Items placed inside cart */
+  .cart-item {
+    position: absolute;
+    width: 76px; height: 84px;
+    background: #fff;
+    border-radius: 12px;
+    border: 2.5px solid #3498db;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    cursor: grab;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+    touch-action: none;
+    z-index: 2;
+    padding: 3px 3px 5px;
+  }
+  .cart-item:active { cursor: grabbing; }
+  .cart-item img {
+    width: 50px; height: 50px;
+    object-fit: cover; border-radius: 7px;
+    pointer-events: none;
+  }
+  .cart-item-label {
+    font-size: 0.62rem; font-weight: 800; color: #37474f;
+    text-align: center; margin-top: 3px; line-height: 1.2; padding: 0 2px;
+    pointer-events: none;
+    width: 100%;
+  }
+  .cart-item .remove-x {
+    position: absolute; top: 2px; right: 3px;
+    font-size: 0.65rem; color: #e74c3c; font-weight: 900;
+    cursor: pointer; line-height: 1; z-index: 10;
+    background: rgba(255,255,255,0.9);
+    border-radius: 50%; width:14px; height:14px;
+    display:flex; align-items:center; justify-content:center;
+  }
+
+  /* CONFIRM BUTTON */
+  .confirm-btn {
+    display: block; width: 100%; margin-top: 10px; padding: 12px;
+    background: linear-gradient(135deg,#2ecc71,#27ae60);
+    color: #fff; font-family:'Fredoka One',cursive; font-size:1.05rem;
+    border: none; border-radius: 10px; cursor: pointer;
+    box-shadow: 0 4px 12px rgba(46,204,113,0.4);
+    transition: all 0.2s; letter-spacing:1px;
+  }
+  .confirm-btn:hover:not(:disabled) { transform:translateY(-2px); box-shadow:0 7px 18px rgba(46,204,113,0.5); }
+  .confirm-btn:disabled { background:#b0bec5; cursor:not-allowed; box-shadow:none; transform:none; }
+
+  /* GHOST */
+  #drag-ghost {
+    position: fixed; pointer-events: none; z-index: 9999;
+    width: 76px; height: 84px;
+    background: #fff; border-radius:12px; border:3px solid #3498db;
+    display:none; flex-direction:column; align-items:center; justify-content:center;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.28);
+    transform: rotate(4deg) scale(1.08);
+    opacity: 0.95;
+    padding: 3px 3px 5px;
+  }
+  #drag-ghost img { width:50px; height:50px; object-fit:cover; border-radius:7px; pointer-events:none; }
+  #drag-ghost .ghost-label { font-size:0.6rem; font-weight:800; color:#37474f; text-align:center; margin-top:3px; }
+
+  /* RESULT OVERLAY */
+  .overlay {
+    display:none; position:fixed; inset:0;
+    background:rgba(0,0,0,0.6); z-index:1000;
+    align-items:center; justify-content:center;
+    backdrop-filter:blur(5px);
+  }
+  .overlay.show { display:flex; }
+  .result-card {
+    background:#fff; border-radius:20px; padding:28px 36px;
+    text-align:center; max-width:340px; width:90%;
+    box-shadow:0 16px 50px rgba(0,0,0,0.3);
+    animation:popIn 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes popIn { from{transform:scale(0.5);opacity:0} to{transform:scale(1);opacity:1} }
+  .result-emoji { font-size:3.5rem; margin-bottom:8px; }
+  .result-stars  { font-size:1.5rem; letter-spacing:4px; margin-bottom:8px; }
+  .result-title  { font-family:'Fredoka One',cursive; font-size:2rem; margin-bottom:6px; }
+  .result-score  { font-size:1.05rem; font-weight:800; margin-bottom:5px; }
+  .result-msg    { font-size:0.88rem; color:#666; font-weight:600; margin-bottom:20px; }
+  .result-correct{ color:#27ae60; }
+  .result-partial{ color:#e67e22; }
+  .result-fail   { color:#e74c3c; }
+  .result-buttons{ display:flex; gap:10px; justify-content:center; }
+  .btn-retry,.btn-exit {
+    padding:10px 24px; border-radius:50px; border:none;
+    font-family:'Fredoka One',cursive; font-size:1rem; cursor:pointer; transition:all 0.2s;
+  }
+  .btn-retry { background:linear-gradient(135deg,#3498db,#2980b9); color:#fff; box-shadow:0 4px 10px rgba(52,152,219,0.4); }
+  .btn-retry:hover { transform:translateY(-2px); }
+  .btn-exit  { background:#f0f0f0; color:#555; }
+  .btn-exit:hover { background:#e0e0e0; transform:translateY(-2px); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🛒 Supermarket Kitchen Challenge</h1>
+  <p>Drag the right items into your cart!</p>
+</header>
+
+<div class="instructions">
+  🎯 <span>Your mission:</span> find the objects you need to make a salad — be careful, not all objects are needed!
+</div>
+
+<div class="score-bar">
+  <div class="score-pill blue">🛒 Cart: <span id="cart-count">0</span> / 5</div>
+</div>
+
+<div class="game-area">
+
+  <!-- SHELF -->
+  <div class="shelf-section">
+    <div class="shelf-title">🏪 Supermarket Aisle — Drag items into your cart!</div>
+    <div class="shelf">
+
+      <div class="shelf-row">
+        <div class="item" data-id="bowl"      data-correct="true">
+          <img src="https://tse4.mm.bing.net/th/id/OIP.q_hVxYuuVfGy3hibb2dWnwHaHa?rs=1&pid=ImgDetMain&o=7&rm=3" alt="Bowl" onerror="this.src='https://placehold.co/72x72?text=Bowl'">
+          <div class="item-label">Bowl</div>
+        </div>
+        <div class="item" data-id="rope"      data-correct="false">
+          <img src="https://tse1.mm.bing.net/th/id/OIP._iLuF22Nysl8GJy6gCLxbgHaFS?rs=1&pid=ImgDetMain&o=7&rm=3" alt="Rope" onerror="this.src='https://placehold.co/72x72?text=Rope'">
+          <div class="item-label">Rope</div>
+        </div>
+        <div class="item" data-id="knife"     data-correct="true">
+          <img src="https://exquisiteknives.com/wp-content/uploads/2019/03/20160216_1935.jpg" alt="Knife" onerror="this.src='https://placehold.co/72x72?text=Knife'">
+          <div class="item-label">Knife</div>
+        </div>
+        <div class="item" data-id="pan"       data-correct="false">
+          <img src="https://tse2.mm.bing.net/th/id/OIP.PAOBaeDPieywR-ZZcdpJzQHaHa?rs=1&pid=ImgDetMain&o=7&rm=3" alt="Pan" onerror="this.src='https://placehold.co/72x72?text=Pan'">
+          <div class="item-label">Pan</div>
+        </div>
+      </div>
+
+      <div class="shelf-row">
+        <div class="item" data-id="flour"     data-correct="false">
+          <img src="https://recipefairy.com/wp-content/uploads/2022/12/all-purpose-flour.jpg" alt="Flour" onerror="this.src='https://placehold.co/72x72?text=Flour'">
+          <div class="item-label">Flour</div>
+        </div>
+        <div class="item" data-id="cboard"    data-correct="true">
+          <img src="https://tse1.explicit.bing.net/th/id/OIP.Dr-0KNCU4KkkAUjcW6cZkQHaHa?rs=1&pid=ImgDetMain&o=7&rm=3" alt="Cutting Board" onerror="this.src='https://placehold.co/72x72?text=Board'">
+          <div class="item-label">Cutting Board</div>
+        </div>
+        <div class="item" data-id="tomato"    data-correct="false">
+          <img src="https://tse1.mm.bing.net/th/id/OIP.E4_mmBC_Hl95entBRxUr9wHaFq?rs=1&pid=ImgDetMain&o=7&rm=3" alt="Tomato Sauce" onerror="this.src='https://placehold.co/72x72?text=Sauce'">
+          <div class="item-label">Tomato Sauce</div>
+        </div>
+        <div class="item" data-id="fork"      data-correct="true">
+          <img src="https://tse1.mm.bing.net/th/id/OIP.KMh7yEL6KUPKcmj4D6CecAHaHa?rs=1&pid=ImgDetMain&o=7&rm=3" alt="Fork" onerror="this.src='https://placehold.co/72x72?text=Fork'">
+          <div class="item-label">Fork</div>
+        </div>
+      </div>
+
+      <div class="shelf-row">
+        <div class="item" data-id="dogtoy"    data-correct="false">
+          <img src="https://i.ebayimg.com/images/g/~oYAAOSwZI5hk95d/s-l1600.webp" alt="Dog Toy" onerror="this.src='https://placehold.co/72x72?text=Dog+Toy'">
+          <div class="item-label">Dog Toy</div>
+        </div>
+        <div class="item" data-id="plate"     data-correct="true">
+          <img src="https://tse4.mm.bing.net/th/id/OIP.zhGtscul8_EN38chSw1g0QHaHa?w=1000&h=1000&rs=1&pid=ImgDetMain&o=7&rm=3" alt="Plate" onerror="this.src='https://placehold.co/72x72?text=Plate'">
+          <div class="item-label">Plate</div>
+        </div>
+        <div class="item" data-id="soccer"    data-correct="false">
+          <img src="https://tse4.mm.bing.net/th/id/OIP.oX4TFbay100bTuNNjhdQ6gHaHa?w=2397&h=2400&rs=1&pid=ImgDetMain&o=7&rm=3" alt="Soccer Ball" onerror="this.src='https://placehold.co/72x72?text=Soccer'">
+          <div class="item-label">Soccer Ball</div>
+        </div>
+        <div class="item" data-id="deodorant" data-correct="false">
+          <img src="https://i5.walmartimages.com/asr/f0ecefa6-5ebf-4700-bceb-868d33d0a3af_1.c7e47451349765bc23cb4fbc9e3497f8.jpeg" alt="Deodorant" onerror="this.src='https://placehold.co/72x72?text=Deodorant'">
+          <div class="item-label">Deodorant</div>
+        </div>
+      </div>
+
+      <div class="shelf-row">
+        <div class="item" data-id="speaker"   data-correct="false">
+          <img src="https://tse2.mm.bing.net/th/id/OIP.RQUwkqX4SiNTooGpGz2fSAHaHa?rs=1&pid=ImgDetMain&o=7&rm=3" alt="Speaker" onerror="this.src='https://placehold.co/72x72?text=Speaker'">
+          <div class="item-label">Speaker</div>
+        </div>
+        <div class="item" data-id="roller"    data-correct="false">
+          <img src="https://tse4.mm.bing.net/th/id/OIP.DhZfqNMIEyjNOYpO49Wo5wHaE8?rs=1&pid=ImgDetMain&o=7&rm=3" alt="Paint Roller" onerror="this.src='https://placehold.co/72x72?text=Roller'">
+          <div class="item-label">Paint Roller</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- CART -->
+  <div class="cart-section">
+    <div class="cart-title">🛒 Your Cart — Drop items here!</div>
+    <div class="cart-wrapper" id="cart-wrapper">
+      <div class="cart-bg-icon">🛒</div>
+      <div class="cart-drop-label" id="cart-drop-label">
+        <div class="drop-icon">⬇️</div>
+        <p>Drag items here<br>to add them to cart</p>
+      </div>
+    </div>
+    <button class="confirm-btn" id="confirm-btn" disabled>✅ Check My Cart!</button>
+  </div>
+
+</div>
+
+<!-- Ghost -->
+<div id="drag-ghost">
+  <img id="ghost-img" src="" alt="">
+  <div class="ghost-label" id="ghost-label"></div>
+</div>
+
+<!-- RESULT OVERLAY -->
+<div class="overlay" id="overlay">
+  <div class="result-card">
+    <div class="result-emoji" id="result-emoji">🎉</div>
+    <div class="result-stars"  id="result-stars">⭐⭐⭐⭐⭐</div>
+    <div class="result-title"  id="result-title">CORRECT!</div>
+    <div class="result-score"  id="result-score">Score: 25 / 25</div>
+    <div class="result-msg"    id="result-msg">Amazing job!</div>
+    <div class="result-buttons">
+      <button class="btn-retry" id="btn-retry">🔄 RETRY</button>
+      <button class="btn-exit"  id="btn-exit">🚪 EXIT</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────
+const itemData = {
+  bowl:      { label:'Bowl',          img:'https://tse4.mm.bing.net/th/id/OIP.q_hVxYuuVfGy3hibb2dWnwHaHa?rs=1&pid=ImgDetMain&o=7&rm=3', correct:true  },
+  knife:     { label:'Knife',         img:'https://exquisiteknives.com/wp-content/uploads/2019/03/20160216_1935.jpg', correct:true  },
+  cboard:    { label:'Cutting Board', img:'https://tse1.explicit.bing.net/th/id/OIP.Dr-0KNCU4KkkAUjcW6cZkQHaHa?rs=1&pid=ImgDetMain&o=7&rm=3', correct:true  },
+  fork:      { label:'Fork',          img:'https://tse1.mm.bing.net/th/id/OIP.KMh7yEL6KUPKcmj4D6CecAHaHa?rs=1&pid=ImgDetMain&o=7&rm=3', correct:true  },
+  plate:     { label:'Plate',         img:'https://tse4.mm.bing.net/th/id/OIP.zhGtscul8_EN38chSw1g0QHaHa?w=1000&h=1000&rs=1&pid=ImgDetMain&o=7&rm=3', correct:true  },
+  rope:      { label:'Rope',          img:'https://tse1.mm.bing.net/th/id/OIP._iLuF22Nysl8GJy6gCLxbgHaFS?rs=1&pid=ImgDetMain&o=7&rm=3', correct:false },
+  pan:       { label:'Pan',           img:'https://tse2.mm.bing.net/th/id/OIP.PAOBaeDPieywR-ZZcdpJzQHaHa?rs=1&pid=ImgDetMain&o=7&rm=3', correct:false },
+  flour:     { label:'Flour',         img:'https://recipefairy.com/wp-content/uploads/2022/12/all-purpose-flour.jpg', correct:false },
+  tomato:    { label:'Tomato Sauce',  img:'https://tse1.mm.bing.net/th/id/OIP.E4_mmBC_Hl95entBRxUr9wHaFq?rs=1&pid=ImgDetMain&o=7&rm=3', correct:false },
+  dogtoy:    { label:'Dog Toy',       img:'https://i.ebayimg.com/images/g/~oYAAOSwZI5hk95d/s-l1600.webp', correct:false },
+  soccer:    { label:'Soccer Ball',   img:'https://tse4.mm.bing.net/th/id/OIP.oX4TFbay100bTuNNjhdQ6gHaHa?w=2397&h=2400&rs=1&pid=ImgDetMain&o=7&rm=3', correct:false },
+  deodorant: { label:'Deodorant',     img:'https://i5.walmartimages.com/asr/f0ecefa6-5ebf-4700-bceb-868d33d0a3af_1.c7e47451349765bc23cb4fbc9e3497f8.jpeg', correct:false },
+  speaker:   { label:'Speaker',       img:'https://tse2.mm.bing.net/th/id/OIP.RQUwkqX4SiNTooGpGz2fSAHaHa?rs=1&pid=ImgDetMain&o=7&rm=3', correct:false },
+  roller:    { label:'Paint Roller',  img:'https://tse4.mm.bing.net/th/id/OIP.DhZfqNMIEyjNOYpO49Wo5wHaE8?rs=1&pid=ImgDetMain&o=7&rm=3', correct:false },
+};
+
+// ─── STATE ──────────────────────────────────────────────────
+let cart = {};
+const MAX_CART = 5;
+
+const cartWrapper = document.getElementById('cart-wrapper');
+const ghost       = document.getElementById('drag-ghost');
+const ghostImg    = document.getElementById('ghost-img');
+const ghostLabel  = document.getElementById('ghost-label');
+const dropLabel   = document.getElementById('cart-drop-label');
+
+let drag = { active:false, id:null, fromCart:false, offX:0, offY:0 };
+
+// ─── POINTER HELPERS ────────────────────────────────────────
+function getXY(e) {
+  if (e.touches && e.touches.length)         return { x:e.touches[0].clientX,        y:e.touches[0].clientY };
+  if (e.changedTouches && e.changedTouches.length) return { x:e.changedTouches[0].clientX, y:e.changedTouches[0].clientY };
+  return { x:e.clientX, y:e.clientY };
+}
+function placeGhost(cx,cy) {
+  ghost.style.left = (cx - drag.offX) + 'px';
+  ghost.style.top  = (cy - drag.offY) + 'px';
+}
+function overCart(cx,cy) {
+  const r = cartWrapper.getBoundingClientRect();
+  return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
+}
+function showGhost(id) {
+  const d = itemData[id];
+  ghostImg.src = d.img;
+  ghostImg.onerror = () => { ghostImg.src = 'https://placehold.co/50x50?text=' + encodeURIComponent(d.label); };
+  ghostLabel.textContent = d.label;
+  ghost.style.display = 'flex';
+}
+
+// ─── SHELF DRAG START ────────────────────────────────────────
+function shelfDown(e, el) {
+  const id = el.dataset.id;
+  if (el.classList.contains('in-cart')) return;
+  if (Object.keys(cart).length >= MAX_CART && !cart[id]) return;
+  e.preventDefault();
+  const {x,y} = getXY(e);
+  const r = el.getBoundingClientRect();
+  drag = { active:true, id, fromCart:false, offX:x - r.left - r.width/2, offY:y - r.top - r.height/2 };
+  showGhost(id);
+  placeGhost(x,y);
+  el.classList.add('dragging-source');
+}
+
+// ─── CART-ITEM DRAG START ────────────────────────────────────
+function cartDown(e, el) {
+  e.preventDefault();
+  e.stopPropagation();
+  const id = el.dataset.id;
+  drag = { active:true, id, fromCart:true, offX:38, offY:42 };
+  showGhost(id);
+  const {x,y} = getXY(e);
+  placeGhost(x,y);
+  el.style.visibility = 'hidden';
+}
+
+// ─── GLOBAL MOVE / UP ────────────────────────────────────────
+function onMove(e) {
+  if (!drag.active) return;
+  e.preventDefault();
+  const {x,y} = getXY(e);
+  placeGhost(x,y);
+  cartWrapper.classList.toggle('drag-over', overCart(x,y));
+}
+
+function onUp(e) {
+  if (!drag.active) return;
+  const {x,y} = getXY(e);
+  const id = drag.id;
+
+  ghost.style.display = 'none';
+  cartWrapper.classList.remove('drag-over');
+
+  if (overCart(x,y)) {
+    if (!cart[id]) {
+      if (Object.keys(cart).length < MAX_CART) {
+        const cr = cartWrapper.getBoundingClientRect();
+        const px = Math.max(4, Math.min(x - cr.left - 38, cr.width  - 80));
+        const py = Math.max(4, Math.min(y - cr.top  - 42, cr.height - 88));
+        cart[id] = { x:px, y:py };
+        const shelf = document.querySelector(`.item[data-id="${id}"]`);
+        if (shelf) shelf.classList.add('in-cart');
+      }
+    } else if (drag.fromCart) {
+      const cr = cartWrapper.getBoundingClientRect();
+      const px = Math.max(4, Math.min(x - cr.left - 38, cr.width  - 80));
+      const py = Math.max(4, Math.min(y - cr.top  - 42, cr.height - 88));
+      cart[id] = { x:px, y:py };
+    }
+  } else if (drag.fromCart) {
+    removeFromCart(id);
+  }
+
+  const shelf = document.querySelector(`.item[data-id="${id}"]`);
+  if (shelf) shelf.classList.remove('dragging-source');
+
+  drag.active = false;
+  renderCart();
+  updateBar();
+}
+
+// ─── RENDER CART ────────────────────────────────────────────
+function renderCart() {
+  cartWrapper.querySelectorAll('.cart-item').forEach(el => el.remove());
+  const count = Object.keys(cart).length;
+  dropLabel.style.opacity = count === 0 ? '1' : '0';
+
+  for (const [id, pos] of Object.entries(cart)) {
+    const d = itemData[id];
+    const el = document.createElement('div');
+    el.className = 'cart-item';
+    el.dataset.id = id;
+    el.style.left = pos.x + 'px';
+    el.style.top  = pos.y + 'px';
+    el.innerHTML = `
+      <span class="remove-x">✕</span>
+      <img src="${d.img}" alt="${d.label}" onerror="this.src='https://placehold.co/50x50?text=${encodeURIComponent(d.label)}'">
+      <div class="cart-item-label">${d.label}</div>
+    `;
+    const removeBtn = el.querySelector('.remove-x');
+    removeBtn.addEventListener('mousedown', ev => { ev.stopPropagation(); ev.preventDefault(); });
+    removeBtn.addEventListener('touchstart', ev => { ev.stopPropagation(); ev.preventDefault(); }, {passive:false});
+    removeBtn.addEventListener('pointerup', ev => {
+      ev.stopPropagation();
+      removeFromCart(id);
+      renderCart();
+      updateBar();
+    });
+    el.addEventListener('mousedown',  ev => { if (!ev.target.classList.contains('remove-x')) cartDown(ev, el); });
+    el.addEventListener('touchstart', ev => { if (!ev.target.classList.contains('remove-x')) cartDown(ev, el); }, {passive:false});
+    cartWrapper.appendChild(el);
+  }
+}
+
+function removeFromCart(id) {
+  delete cart[id];
+  const shelf = document.querySelector(`.item[data-id="${id}"]`);
+  if (shelf) shelf.classList.remove('in-cart','dragging-source');
+}
+
+// ─── SCORE BAR ──────────────────────────────────────────────
+function updateBar() {
+  const ids = Object.keys(cart);
+  document.getElementById('cart-count').textContent = ids.length;
+  document.getElementById('confirm-btn').disabled   = ids.length === 0;
+}
+
+// ─── CHECK RESULT (no inline onclick — works in Genially iframes) ──
+function checkResult() {
+  const ids = Object.keys(cart);
+  const correctCount = ids.filter(id => itemData[id].correct).length;
+  const score = correctCount * 5;
+  let emoji, stars, cls, title, msg;
+
+  if (correctCount === 5) {
+    emoji='🎉'; stars='⭐⭐⭐⭐⭐'; cls='result-correct';
+    title='CORRECT!'; msg='Amazing! You found all 5 kitchen tools perfectly!';
+  } else if (correctCount >= 3) {
+    emoji='👍'; stars='⭐⭐⭐'+(correctCount>=4?'⭐':''); cls='result-partial';
+    title='KEEP IT UP!'; msg=`You got ${correctCount} out of 5 right. Try again for a perfect score!`;
+  } else {
+    emoji='😬'; stars=correctCount>0?'⭐':'💔'; cls='result-fail';
+    title='YOU HAVE FAILED'; msg=`You only got ${correctCount} correct. Try again!`;
+  }
+
+  document.getElementById('result-emoji').textContent = emoji;
+  document.getElementById('result-stars').textContent = stars;
+  document.getElementById('result-title').textContent = title;
+  document.getElementById('result-title').className   = `result-title ${cls}`;
+  document.getElementById('result-score').textContent = `Score: ${score} / 25`;
+  document.getElementById('result-msg').textContent   = msg;
+  document.getElementById('overlay').classList.add('show');
+}
+
+function retryGame() {
+  cart = {};
+  document.querySelectorAll('.item').forEach(el => el.classList.remove('in-cart','dragging-source'));
+  document.getElementById('overlay').classList.remove('show');
+  renderCart();
+  updateBar();
+}
+
+function exitGame() {
+  document.getElementById('overlay').classList.remove('show');
+  document.body.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:center;height:100vh;
+      background:linear-gradient(135deg,#e0f7fa,#e8f5e9);flex-direction:column;gap:16px;font-family:'Nunito',sans-serif;">
+      <div style="font-size:4rem;">👋</div>
+      <div style="font-family:'Fredoka One',cursive;font-size:2.2rem;color:#27ae60;">See You Next Time!</div>
+      <div style="font-weight:700;color:#555;font-size:1rem;">Thanks for playing the Supermarket Kitchen Challenge!</div>
+      <button id="play-again-btn" style="padding:10px 28px;background:linear-gradient(135deg,#3498db,#2980b9);
+        color:white;border:none;border-radius:50px;font-family:'Fredoka One',cursive;font-size:1.1rem;
+        cursor:pointer;margin-top:8px;box-shadow:0 4px 12px rgba(52,152,219,0.4);">Play Again 🔄</button>
+    </div>`;
+  document.getElementById('play-again-btn').addEventListener('click', () => location.reload());
+}
+
+// ─── WIRE UP ALL BUTTONS via addEventListener (Genially-safe) ──
+document.addEventListener('DOMContentLoaded', function() {
+  document.getElementById('confirm-btn').addEventListener('click', checkResult);
+  document.getElementById('btn-retry').addEventListener('click', retryGame);
+  document.getElementById('btn-exit').addEventListener('click', exitGame);
+
+  document.querySelectorAll('.item').forEach(el => {
+    el.addEventListener('mousedown',  e => shelfDown(e, el));
+    el.addEventListener('touchstart', e => shelfDown(e, el), {passive:false});
+  });
+
+  renderCart();
+  updateBar();
+});
+
+// ─── GLOBAL EVENTS ───────────────────────────────────────────
+document.addEventListener('mousemove',   onMove);
+document.addEventListener('mouseup',     onUp);
+document.addEventListener('touchmove',   onMove,  {passive:false});
+document.addEventListener('touchend',    onUp);
+document.addEventListener('touchcancel', onUp);
+</script>
+</body>
+</html>
